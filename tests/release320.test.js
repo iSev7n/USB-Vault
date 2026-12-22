@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');const {validate}=require('../browser/protocol');
+test('theme status is authenticated and strips account data',()=>{const token='a'.repeat(64);assert.deepEqual(validate({version:1,token,op:'status',id:'x',origin:'https://example.com'},token),{op:'status'});assert.throws(()=>validate({version:1,token:'b'.repeat(64),op:'status'},token));});
+test('toolbar icons are square at declared sizes',()=>{for(const b of ['firefox','chromium'])for(const n of [16,32,48,128]){const p=fs.readFileSync(`extensions/${b}/icons/${n}.png`);assert.equal(p.readUInt32BE(16),n);assert.equal(p.readUInt32BE(20),n);}});

@@ -1,0 +1,226 @@
+TAP version 13
+# Subtest: approval raises window and restores top state
+ok 1 - approval raises window and restores top state
+  ---
+  duration_ms: 4.915354
+  type: 'test'
+  ...
+# Subtest: cancel and timeout deny even if dialog returns approval
+ok 2 - cancel and timeout deny even if dialog returns approval
+  ---
+  duration_ms: 11.391055
+  type: 'test'
+  ...
+# Subtest: exact HTTPS origin excludes lookalikes, paths, userinfo and HTTP
+ok 3 - exact HTTPS origin excludes lookalikes, paths, userinfo and HTTP
+  ---
+  duration_ms: 4.45204
+  type: 'test'
+  ...
+# Subtest: requests require valid pairing token and known operations
+ok 4 - requests require valid pairing token and known operations
+  ---
+  duration_ms: 0.946694
+  type: 'test'
+  ...
+# Subtest: local bridge denies invalid token and returns only handler response
+ok 5 - local bridge denies invalid token and returns only handler response
+  ---
+  duration_ms: 20.253612
+  type: 'test'
+  ...
+# Subtest: protected copy expires at scheduled 15 seconds
+ok 6 - protected copy expires at scheduled 15 seconds
+  ---
+  duration_ms: 5.354235
+  type: 'test'
+  ...
+# Subtest: replacement copy cancels old timer and owns new token
+ok 7 - replacement copy cancels old timer and owns new token
+  ---
+  duration_ms: 2.079675
+  type: 'test'
+  ...
+# Subtest: identical external text is preserved without ownership marker
+ok 8 - identical external text is preserved without ownership marker
+  ---
+  duration_ms: 0.457884
+  type: 'test'
+  ...
+# Subtest: protected write failure blocks copy without fallback
+ok 9 - protected write failure blocks copy without fallback
+  ---
+  duration_ms: 1.507363
+  type: 'test'
+  ...
+# Subtest: cleanup failure is reported and retries without throwing
+ok 10 - cleanup failure is reported and retries without throwing
+  ---
+  duration_ms: 0.545649
+  type: 'test'
+  ...
+# Subtest: Windows helper sends UTF-16 secret only through stdin, no shell or logging
+ok 11 - Windows helper sends UTF-16 secret only through stdin, no shell or logging
+  ---
+  duration_ms: 6.367445
+  type: 'test'
+  ...
+# Subtest: Windows helper errors and timeout fail closed; embedded NUL rejected
+ok 12 - Windows helper errors and timeout fail closed; embedded NUL rejected
+  ---
+  duration_ms: 5.525242
+  type: 'test'
+  ...
+# Subtest: packaged native script resolves outside asar
+ok 13 - packaged native script resolves outside asar
+  ---
+  duration_ms: 0.96966
+  type: 'test'
+  ...
+# Subtest: RFC 6238 SHA1 vectors
+ok 14 - RFC 6238 SHA1 vectors
+  ---
+  duration_ms: 4.52613
+  type: 'test'
+  ...
+# Subtest: health returns only aggregate counts
+ok 15 - health returns only aggregate counts
+  ---
+  duration_ms: 0.992449
+  type: 'test'
+  ...
+# Subtest: explicit website overrides legacy label and rejects lookalike origins
+ok 16 - explicit website overrides legacy label and rejects lookalike origins
+  ---
+  duration_ms: 2.13433
+  type: 'test'
+  ...
+# Subtest: stage validation rejects unexpected stages
+ok 17 - stage validation rejects unexpected stages
+  ---
+  duration_ms: 0.564815
+  type: 'test'
+  ...
+# Subtest: extension manifests have fixed Firefox identity and bundled icons
+ok 18 - extension manifests have fixed Firefox identity and bundled icons
+  ---
+  duration_ms: 1.518283
+  type: 'test'
+  ...
+# Subtest: staged form guard rejects navigation, cross-origin action and wrong stage
+ok 19 - staged form guard rejects navigation, cross-origin action and wrong stage
+  ---
+  duration_ms: 3.760535
+  type: 'test'
+  ...
+# Subtest: rotation preserves old key and backup and activates new identity
+ok 20 - rotation preserves old key and backup and activates new identity
+  ---
+  duration_ms: 6057.34388
+  type: 'test'
+  ...
+# Subtest: rotation refuses existing destination and aborts before commit on failed check
+ok 21 - rotation refuses existing destination and aborts before commit on failed check
+  ---
+  duration_ms: 1689.908452
+  type: 'test'
+  ...
+# Subtest: metadata never contains passwords, notes or arbitrary entry properties
+ok 22 - metadata never contains passwords, notes or arbitrary entry properties
+  ---
+  duration_ms: 3.757153
+  type: 'test'
+  ...
+# Subtest: individual CRUD preserves other secrets and rejects invalid changes
+ok 23 - individual CRUD preserves other secrets and rejects invalid changes
+  ---
+  duration_ms: 1.27434
+  type: 'test'
+  ...
+# Subtest: session clears decrypted data reference and key
+ok 24 - session clears decrypted data reference and key
+  ---
+  duration_ms: 0.481171
+  type: 'test'
+  ...
+# Subtest: encrypted backup, async unlock, password rotation and restore remain format compatible
+ok 25 - encrypted backup, async unlock, password rotation and restore remain format compatible
+  ---
+  duration_ms: 5701.160701
+  type: 'test'
+  ...
+# Subtest: create, reopen, edit, wrong password, wrong USB, tampering, no overwrite
+ok 26 - create, reopen, edit, wrong password, wrong USB, tampering, no overwrite
+  ---
+  duration_ms: 5027.572891
+  type: 'test'
+  ...
+# Subtest: original v1 format compatibility independent fixture
+ok 27 - original v1 format compatibility independent fixture
+  ---
+  duration_ms: 1233.173416
+  type: 'test'
+  ...
+# Subtest: identity selection and exclusive creation
+ok 28 - identity selection and exclusive creation
+  ---
+  duration_ms: 7.839562
+  type: 'test'
+  ...
+# Subtest: session wipes key on lock and replacement
+ok 29 - session wipes key on lock and replacement
+  ---
+  duration_ms: 0.849941
+  type: 'test'
+  ...
+# Subtest: platform parsers reject non USB mounts / malformed letters
+ok 30 - platform parsers reject non USB mounts / malformed letters
+  ---
+  duration_ms: 2.81271
+  type: 'test'
+  ...
+# Subtest: authenticated encryption rejects modified ciphertext
+ok 31 - authenticated encryption rejects modified ciphertext
+  ---
+  duration_ms: 1.194441
+  type: 'test'
+  ...
+# Subtest: clipboard clear does not overwrite unrelated content
+ok 32 - clipboard clear does not overwrite unrelated content
+  ---
+  duration_ms: 3.212268
+  type: 'test'
+  ...
+# Subtest: new vault requires confirmed password, rejects short or blank, never creates on failure
+ok 33 - new vault requires confirmed password, rejects short or blank, never creates on failure
+  ---
+  duration_ms: 630.82287
+  type: 'test'
+  ...
+# Subtest: explicit USB selection only accepts enumerated drives without existing identity
+ok 34 - explicit USB selection only accepts enumerated drives without existing identity
+  ---
+  duration_ms: 2.54859
+  type: 'test'
+  ...
+# Subtest: predictable new passwords rejected; legacy unlock unaffected
+ok 35 - predictable new passwords rejected; legacy unlock unaffected
+  ---
+  duration_ms: 3.559034
+  type: 'test'
+  ...
+# Subtest: clipboard guard blocks native copy, cut, drag and context menu, allows paste
+ok 36 - clipboard guard blocks native copy, cut, drag and context menu, allows paste
+  ---
+  duration_ms: 20.458703
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7983.042763

@@ -1,131 +1,67 @@
-// main.js
-const { app, BrowserWindow, ipcMain, clipboard, Menu } = require("electron");
-const path = require("path");
-
-const { findKeyfilePath, findUsbMountPath, createIdentityKey } = require("./src/usb");
-const { createVault, unlockVault, saveVaultWithSessionKey, vaultExists } = require("./src/vault");
-
-process.on("uncaughtException", (err) => console.error("Uncaught exception:", err));
-
-// Must be set BEFORE app.whenReady()
-app.commandLine.appendSwitch("disable-gpu");
-app.commandLine.appendSwitch("disable-gpu-compositing");
-app.commandLine.appendSwitch("disable-accelerated-video-decode");
-app.commandLine.appendSwitch("disable-features", "VaapiVideoDecoder");
-app.commandLine.appendSwitch("use-gl", "swiftshader");
-
-// Linux production stability flags
-if (process.platform === "linux") {
-  app.commandLine.appendSwitch("no-sandbox");
-  app.commandLine.appendSwitch("disable-setuid-sandbox");
-  app.commandLine.appendSwitch("disable-dev-shm-usage");
-}
-
-function createWindow() {
-  const win = new BrowserWindow({
-    width: 1100,
-    height: 720,
-    minWidth: 980,
-    minHeight: 680,
-    backgroundColor: "#0b1020",
-    autoHideMenuBar: true,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, "preload.js"),
-    },
-  });
-
-  // Remove the default Electron menu bar (File/Edit/View/Window/Help)
-  Menu.setApplicationMenu(null);
-
-  win.loadFile(path.join(__dirname, "renderer", "index.html"));
-}
-
-app.whenReady().then(() => {
-  createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
+const {app,dialog,BrowserWindow,ipcMain,clipboard,Menu,powerMonitor,session:electronSession}=require('electron');
+const path=require('node:path');const fs=require('node:fs');const {pathToFileURL}=require('node:url');
+const vault=require('./core/vault');const {chooseMount,fingerprint,createIdentityKey,selectCreationMount}=require('./core/authentication');
+const {Session}=require('./security/session');const {autoLock}=require('./security/autoLock');const {createClipboard}=require('./security/clipboard');
+const platform=process.platform==='win32'?'windows':process.platform==='linux'?'linux':null;
+if(!platform)throw new Error('Only Windows and Linux are supported.');
+const usb=require('./platforms/'+platform+'/usb');const system=require('./platforms/'+platform+'/system');
+const credentials=require('./core/credentials');
+const {createApproval}=require('./browser/approval');const approval=createApproval(require('./browser/approval-window').approvalDialog(BrowserWindow,ipcMain),{raiseParent:false});
+let appearance='dark',lastBrowserContact=0;
+const state=new Session();let win,scanPending,idleTimer,stopMonitor,browserBridge;
+const protectedClipboard=platform==='windows'?require('./platforms/windows/clipboard').createWindowsClipboard():null;
+const clip=createClipboard(clipboard,{protectedClipboard,onError:()=>{if(win&&!win.isDestroyed())win.webContents.send('clipboard:warning');}});
+const page=path.join(__dirname,'renderer','index.html');const pageUrl=pathToFileURL(page).href;
+const file=()=>path.join(app.getPath('userData'),'vault.enc');
+function lock(reason,notify=true){approval.cancel();browserBridge?.close();browserBridge=null;lastBrowserContact=0;state.clear();clearTimeout(idleTimer);try{if(notify&&win&&!win.isDestroyed())win.webContents.send('session:locked',reason);}finally{clip.clear();}}
+function touch(){if(!state.key)return;clearTimeout(idleTimer);idleTimer=setTimeout(()=>lock('Locked after 10 minutes of inactivity.'),600000);}
+function scan(){if(!scanPending)scanPending=usb.listUsbMounts().then(chooseMount).finally(()=>{scanPending=null;});return scanPending;}
+async function keyStatus(){const s=await scan();if(!s.keyfilePath)throw new Error('Insert the USB containing identity.key.');return s;}
+async function verifySession(){const epoch=state.epoch;try{const s=await keyStatus();if(epoch!==state.epoch||!state.matches(fingerprint(s.keyfilePath)))throw new Error('Session expired or USB identity changed.');return s;}catch(e){if(epoch===state.epoch)lock('USB identity unavailable or changed.');throw e;}}
+function handler(channel,fn){ipcMain.handle(channel,(event,arg)=>{if(!win||event.sender!==win.webContents||event.senderFrame?.url!==pageUrl||event.senderFrame!==event.sender.mainFrame)throw new Error('Unauthorized IPC sender.');return fn(arg);});}
+handler('usb:status',async()=>{try{const s=await scan();if(state.key&&(!s.keyfilePath||!state.matches(fingerprint(s.keyfilePath))))lock('USB identity changed.');return {...s,sessionUnlocked:!!state.key};}catch(e){if(state.key)lock('USB unavailable.');return {usbPresent:false,keyPresent:false,sessionUnlocked:false,error:e.message};}});
+handler('vault:exists',()=>({exists:fs.existsSync(file())}));
+handler('usb:createKey',async({mount})=>{if(fs.existsSync(file()))throw new Error('Vault already exists.');const s=chooseMount(await usb.listUsbMounts());if(fs.existsSync(file()))throw new Error('Vault already exists.');return {ok:true,path:createIdentityKey(selectCreationMount(s,mount))};});
+handler('vault:create',async({pin,confirmation})=>{vault.validateNewPassword(pin,confirmation);const s=await keyStatus();vault.createVault(file(),pin,s.keyfilePath,confirmation);return {ok:true};});
+let authBusy=false;
+async function exclusive(fn){if(authBusy)throw new Error('Security operation in progress.');authBusy=true;try{return await fn();}finally{authBusy=false;}}
+handler('vault:unlock',({pin})=>exclusive(async()=>{if(state.key)throw new Error('Already unlocked.');const epoch=state.epoch;const s=await keyStatus();if(epoch!==state.epoch)throw new Error('Session changed.');const id=fingerprint(s.keyfilePath);const result=await vault.unlockAsync(file(),pin,s.keyfilePath);try{if(epoch!==state.epoch||id!==fingerprint(s.keyfilePath))throw new Error('Session or USB changed.');state.open(result.sessionKey,id,result.data);touch();return {ok:true,data:credentials.metadata(state.data)};}catch(e){result.sessionKey.fill(0);throw e;}}));
+async function authorized(){const epoch=state.epoch;if(authBusy)throw new Error('Security operation in progress.');await verifySession();if(authBusy||!state.key||epoch!==state.epoch)throw new Error("Session unavailable.");touch();}
+handler('vault:health',async()=>{await authorized();return require('./core/health').health(state.data);});
+handler('entry:totpSet',async({id,seed})=>{await authorized();const old=credentials.entry(state.data,id);const next=credentials.change(state.data,'update',id,{site:old.site||'',username:old.username||'',password:old.password||'',notes:old.notes||'',category:old.category||'Other',totpSecret:seed});vault.saveVault(file(),next,state.key);state.data=next;return credentials.metadata(next);});
+handler('entry:totpCopy',async({id})=>{await authorized();const e=credentials.entry(state.data,id);if(!e.totpSecret)throw Error('No TOTP configured.');clip.copy(require('./core/totp').code(e.totpSecret));return {ok:true};});
+handler('entry:detail',async({id})=>{await authorized();const e=credentials.entry(state.data,id);return {notes:e.notes||''};});
+handler('entry:reveal',async({id})=>{await authorized();return credentials.entry(state.data,id).password||'';});
+handler('entry:copy',async({id,field})=>{if(!['password','username','notes'].includes(field))throw new Error('Invalid field.');await authorized();clip.copy(credentials.entry(state.data,id)[field]||'');return {ok:true};});
+handler('entry:change',async({op,id,fields})=>{await authorized();const next=credentials.change(state.data,op,id,fields);vault.saveVault(file(),next,state.key);state.data=next;return credentials.metadata(next);});
+handler('vault:backup',async()=>{await authorized();const epoch=state.epoch;const result=await dialog.showSaveDialog(win,{defaultPath:'USB-Vault-backup.enc',filters:[{name:'Encrypted vault',extensions:['enc']}]});if(result.canceled)return {canceled:true};await authorized();if(epoch!==state.epoch)throw new Error('Session changed.');vault.backup(file(),result.filePath,state.key);return {ok:true};});
+handler('vault:restore',({pin})=>exclusive(async()=>{const epoch=state.epoch;const s=await verifySession();const id=state.identity;const choice=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Encrypted vault',extensions:['enc']}]});if(choice.canceled)return {canceled:true};const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Restore'],defaultId:0,cancelId:0,message:'Replace the current vault with this encrypted backup?',detail:'A pre-restore encrypted copy will be saved alongside the current vault.'});if(confirm.response!==1)return {canceled:true};if(epoch!==state.epoch)throw new Error('Session changed.');const env=vault.readEnvelope(choice.filePaths[0]);const result=await vault.unlockAsync(choice.filePaths[0],pin,s.keyfilePath);try{const {decryptJson}=require('./core/encryption');vault.validate(decryptJson(result.sessionKey,env));if(epoch!==state.epoch||id!==fingerprint(s.keyfilePath))throw new Error('Session changed.');vault.backup(file(),file()+'.'+Date.now()+'.pre-restore.enc',state.key);vault.restore(file(),env);lock('Backup restored. Unlock again.');return {ok:true};}finally{result.sessionKey.fill(0);}}));
+handler('vault:rotatePassword',({current,pin,confirmation})=>exclusive(async()=>{const epoch=state.epoch;const s=await verifySession();const id=state.identity;const checked=await vault.unlockAsync(file(),current,s.keyfilePath);try{const env=await vault.prepareRotation(checked.data,pin,confirmation,s.keyfilePath);if(epoch!==state.epoch||id!==fingerprint(s.keyfilePath))throw new Error('Session changed.');vault.backup(file(),file()+'.'+Date.now()+'.pre-password-change.enc',state.key);vault.restore(file(),env);lock('Master password changed. Unlock again.');return {ok:true};}finally{checked.sessionKey.fill(0);}}));
+handler('vault:rotateIdentity',({pin})=>exclusive(async()=>{
+ const epoch=state.epoch;const old=await verifySession();const choice=await dialog.showOpenDialog(win,{title:'Select root of a different USB drive',properties:['openDirectory']});if(choice.canceled)return {canceled:true};
+ const selected=path.resolve(choice.filePaths[0]);const target=(await usb.listUsbMounts()).find(m=>(platform==='windows'?path.resolve(m).toLowerCase()===selected.toLowerCase():path.resolve(m)===selected));if(!target)throw new Error('Select the root of a currently connected USB drive.');const check=async(id,mount)=>{const mounts=await usb.listUsbMounts();if(epoch!==state.epoch||!state.matches(id)||!mounts.includes(mount)||mount===old.usbMountPath||!mounts.includes(old.usbMountPath)||fingerprint(old.keyfilePath)!==id)throw new Error('Session or USB drives changed.');};
+ await check(state.identity,target);const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Rotate identity'],defaultId:0,cancelId:0,message:'Create a new identity on '+target+'?',detail:'Keep the old USB and encrypted recovery backup. After rotation remove the old USB before unlocking.'});if(confirm.response!==1)return {canceled:true};
+ try{const result=await require('./core/rotation').rotateIdentity({file:file(),oldKey:old.keyfilePath,target,pin,sessionKey:state.key,check});lock('Identity changed. Remove the old USB and unlock with the new one.');return {ok:true,backup:result.backup};}catch(e){lock('Identity operation stopped. Keep both USB drives and consult recovery instructions.');throw e;}
+}));
+handler('app:version',()=>app.getVersion());
+handler('appearance:theme',theme=>{if(['dark','light','green','blue','purple'].includes(theme))appearance=theme;return {ok:true};});
+handler('browser:status',()=>({paired:!!browserBridge&&!!state.key,lastContact:browserBridge&&state.key?lastBrowserContact:0}));
+handler('browser:pair',async()=>{approval.cancel();lastBrowserContact=0;
+ if(platform!=='windows')throw Error('Browser Connect is Windows only.');await authorized();const epoch=state.epoch;browserBridge?.close();browserBridge=null;
+ const crypto=require('node:crypto'),{startBridge}=require('./browser/server'),{matching}=require('./browser/protocol');const pipeId=crypto.randomBytes(16).toString('hex'),token=crypto.randomBytes(32).toString('hex');
+ const bridge=startBridge({pipePath:'\\\\.\\pipe\\usb-vault-'+pipeId,token,handle:async(req,live)=>{
+  if(!live()||state.epoch!==epoch||browserBridge!==bridge)throw Error('Pairing expired.');if(req.op==='status'){if(authBusy)throw Error('Unavailable.');await verifySession();if(!live()||authBusy||!state.key||state.epoch!==epoch||browserBridge!==bridge)throw Error('Pairing expired.');return {theme:appearance,paired:true};}await authorized();if(!live()||state.epoch!==epoch||browserBridge!==bridge)throw Error('Pairing expired.');const entries=matching(state.data,req.origin);
+  if(req.op==='list'){lastBrowserContact=Date.now();return {theme:appearance,accounts:entries.map(e=>({id:e.id,username:e.username||'',label:e.site||''}))};}
+  const e=entries.find(e=>e.id===req.id);if(!e)throw Error('No approved login origin match.');const approved=await approval.ask(win,req.origin,(e.username||'')+(req.stage?' · '+req.stage+' fields':''),live,appearance);
+  if(!approved||!live()||browserBridge!==bridge||state.epoch!==epoch)throw Error('Denied.');await authorized();if(!live()||browserBridge!==bridge||state.epoch!==epoch||!matching(state.data,req.origin).includes(e))throw Error('Account or session changed.');return req.stage==='username'?{username:e.username||''}:req.stage==='password'?{password:e.password}:{username:e.username||'',password:e.password};
+ }});browserBridge=bridge;try{await bridge.ready;if(state.epoch!==epoch||browserBridge!==bridge)throw Error('Session changed.');clip.copy(pipeId+':'+token);return {ok:true};}catch(e){bridge.close();if(browserBridge===bridge)browserBridge=null;throw e;}
 });
-
-app.on("window-all-closed", () => {
-  clearSessionKey();
-  if (process.platform !== "darwin") app.quit();
-});
-
-let sessionKey = null; // Buffer, in-memory only
-
-function clearSessionKey() {
-  if (sessionKey && Buffer.isBuffer(sessionKey)) sessionKey.fill(0);
-  sessionKey = null;
-}
-
-// --- IPC API ---
-ipcMain.handle("usb:status", async () => {
-  const usbMountPath = await findUsbMountPath();
-  const keyfilePath = await findKeyfilePath();
-  return {
-    usbPresent: Boolean(usbMountPath),
-    usbMountPath: usbMountPath || null,
-    keyPresent: Boolean(keyfilePath),
-    keyfilePath: keyfilePath || null,
-  };
-});
-
-ipcMain.handle("session:lock", async () => {
-  clearSessionKey();
-  return { ok: true };
-});
-
-ipcMain.handle("usb:createKey", async () => {
-  // Hard safety rules:
-  // - Must have a USB present
-  // - Must NOT overwrite an existing identity.key
-  // - If a vault already exists, do NOT allow making a new key (it would not match)
-  if (vaultExists()) {
-    throw new Error("Vault already exists. Creating a new USB key would break access to this vault.");
-  }
-
-  const usbMountPath = await findUsbMountPath();
-  if (!usbMountPath) throw new Error("No USB detected. Insert a USB drive first.");
-
-  // createIdentityKey() itself refuses to overwrite identity.key
-  const outPath = await createIdentityKey(usbMountPath);
-
-  return { ok: true, path: outPath };
-});
-
-ipcMain.handle("vault:exists", async () => {
-  return { exists: vaultExists() };
-});
-
-ipcMain.handle("vault:create", async (_evt, { pin }) => {
-  const keyfilePath = await findKeyfilePath();
-  if (!keyfilePath) throw new Error("USB keyfile not found. Insert your USB with identity.key.");
-  await createVault({ pin, keyfilePath });
-  return { ok: true };
-});
-
-ipcMain.handle("vault:unlock", async (_evt, { pin }) => {
-  const keyfilePath = await findKeyfilePath();
-  if (!keyfilePath) throw new Error("USB keyfile not found. Insert your USB with identity.key.");
-
-  const res = await unlockVault({ pin, keyfilePath }); // { data, sessionKey }
-  sessionKey = res.sessionKey; // Buffer
-  return { ok: true, data: res.data };
-});
-
-ipcMain.handle("vault:save", async (_evt, { data }) => {
-  const keyfilePath = await findKeyfilePath();
-  if (!keyfilePath) throw new Error("USB keyfile not found.");
-  if (!sessionKey) throw new Error("Vault is locked. Unlock required.");
-
-  await saveVaultWithSessionKey({ keyfilePath, data, sessionKey });
-  return { ok: true };
-});
-
-ipcMain.handle("clipboard:copy", async (_evt, { text }) => {
-  clipboard.writeText(String(text ?? ""));
-  return { ok: true };
-});
+handler('browser:setupFirefox',async()=>{if(platform!=='windows')throw Error('Windows only.');await authorized();const script=app.isPackaged?path.join(process.resourcesPath,'browser-host','INSTALL-BROWSER-HOST.ps1'):path.join(__dirname,'INSTALL-BROWSER-HOST.ps1');const ps=path.join(process.env.WINDIR||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');await new Promise((resolve,reject)=>require('node:child_process').execFile(ps,['-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',script,'-Browser','Firefox'],{windowsHide:true,timeout:60000},err=>err?reject(Error('Firefox host setup failed. Check Windows policy and .NET Framework.')):resolve()));return {ok:true};});
+handler('browser:disconnect',()=>{approval.cancel();browserBridge?.close();browserBridge=null;clip.clear();return {ok:true};});
+handler('session:lock',()=>{lock('Locked.',false);return {ok:true};});
+handler('session:touch',()=>{touch();return {ok:true};});
+handler('clipboard:copy',async({text})=>{if(authBusy)throw new Error('Security operation in progress.');if(typeof text!=='string'||text.length>1024*1024)throw new Error('Invalid clipboard data.');const epoch=state.epoch;await verifySession();if(epoch!==state.epoch||!state.key)throw new Error('Session expired.');clip.copy(text);touch();return {ok:true};});
+handler('clipboard:public',({kind})=>{const values={github:'https://github.com/iSev7n',email:'tomatarmy@outlook.com'};if(typeof kind!=='string'||!Object.hasOwn(values,kind))throw new Error('Invalid public clipboard item.');if(!clip.clear())throw new Error('Sensitive clipboard cleanup failed.');clipboard.writeText(values[kind]);return {ok:true};});
+function createWindow(){win=new BrowserWindow({width:1100,height:720,minWidth:980,minHeight:680,backgroundColor:'#0b1020',autoHideMenuBar:true,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,preload:path.join(__dirname,'preload.js')}});Menu.setApplicationMenu(null);win.webContents.on('before-input-event',(event,input)=>{const key=input.key.toLowerCase();if(((input.control||input.meta)&&['c','x','insert'].includes(key))||(input.shift&&key==='delete'))event.preventDefault();});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('will-attach-webview',e=>e.preventDefault());win.webContents.on('render-process-gone',()=>lock('Renderer closed.',false));win.webContents.on('did-start-navigation',(_e,_url,_inPlace,isMain)=>{if(isMain)lock('Navigation.',false);});win.on('closed',()=>{lock('Window closed.',false);win=null;});if(platform==='windows')win.hookWindowMessage(0x0219,(wParam)=>{if(wParam.readUInt32LE(0)===0x8004&&(state.key||authBusy))lock('Windows device removal detected.');});win.loadFile(page);}
+if(!app.requestSingleInstanceLock())app.quit();else {app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus();}});app.whenReady().then(()=>{electronSession.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));electronSession.defaultSession.setPermissionCheckHandler(()=>false);electronSession.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_details,cb)=>cb({cancel:true}));system.registerSystemLocks(powerMonitor,lock);stopMonitor=autoLock({scan,session:state,lock,fingerprint});createWindow();});}
+app.on('window-all-closed',()=>app.quit());app.on('before-quit',()=>{stopMonitor?.();lock('Closing.',false);});

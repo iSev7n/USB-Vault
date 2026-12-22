@@ -2,6 +2,7 @@
 export function resetIdleTimer(state) {
   if (!state.isUnlocked) return;
   if (state.idleTimer) clearTimeout(state.idleTimer);
+  if (!state.lastTouch || Date.now() - state.lastTouch > 1000) { state.lastTouch = Date.now(); void window.vaultAPI.touchSession().catch(() => {}); }
 
   state.idleTimer = setTimeout(() => {
     window.dispatchEvent(new CustomEvent("usbvault:idle-timeout"));

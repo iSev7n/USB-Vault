@@ -1,321 +1,104 @@
-# USB Vault
-<p align="center">
-  <img 
-    src="https://i.postimg.cc/R0myzrpC/USB-Vault.png" 
-    width="410"
-    style="border-radius:20px; margin-top:6px;"
-  />
-</p>
+# USB-Vault
 
-![Version](https://img.shields.io/badge/version-1.2.0-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+<img src="extensions/firefox/icons/128.png" alt="USB-Vault logo" width="96" align="right">
 
-Local-first encrypted password vault secured by a physical USB identity key.
+**Your passwords. Your USB key. Your control.**
 
-USB Vault stores all secrets locally and encrypts them using:
+USB-Vault is a local-first, encrypted desktop password manager with a companion browser extension for user-approved autofill. It combines a master passphrase with a USB identity file, without requiring a cloud account or hosted vault.
 
-- AES-256-GCM
-- scrypt key derivation
-- A user PIN/password
-- A physical USB keyfile (`identity.key`)
+[![Release](https://img.shields.io/badge/release-3.2.0%20RC-blue)](https://github.com/iSev7n/USB-Vault/releases) ![License](https://img.shields.io/badge/license-MIT-green) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue) ![Tests](https://img.shields.io/badge/tests-44%20passed-green)
 
-No cloud. No accounts. No tracking.  
-Your USB stick is your identity.
+> **Release candidate:** v3.2.0 has passed maintainer-reported Windows source testing, 44 automated tests and an npm audit with zero reported vulnerabilities. Packaged installation, permanent Firefox signing and independent security review remain outstanding. Use disposable credentials for evaluation; this is not yet a production security assurance.
 
----
+## Features
 
-# 🚀 Features
+- Local encrypted vault using AES-256-GCM and scrypt key derivation.
+- USB identity file plus master passphrase; locking on detected USB removal and inactivity.
+- Credential categories, search, password generation, individual reveal and copy controls.
+- Encrypted backup and restore, master password change and USB identity rotation.
+- Offline TOTP codes and basic password health checks (length and reuse).
+- Windows clipboard history/cloud exclusion and best-effort timed cleanup.
+- Five themes: Dark, Light, Green, Blue and Purple.
+- USB-Extension with synchronized themes, optimized icons and a separate desktop approval window.
+- Smart website matching for common login providers, without unrestricted subdomain trust.
 
-- 🔐 USB-based identity authentication
-- 🔑 PIN + hardware key encryption
-- 💾 Fully local encrypted vault file
-- 🎲 Built-in password generator
-- 📋 Clipboard auto-clear
-- ⏱ Idle auto-lock
-- 🔌 Auto-lock on USB removal
-- 🎨 Multiple UI themes  
-  Dark • Light • Blue • Green • Purple
-- 🐧 Linux installer (.deb)
-- 📦 Portable AppImage build
+## Downloads
 
----
+Visit [GitHub Releases](https://github.com/iSev7n/USB-Vault/releases) for available assets. The Windows x64 installer and portable executable are intended release assets once built and verified. The portable executable is portable as an application, not as a vault: vault data remains in the Electron user-data directory.
 
-# 🧠 How It Works
+Firefox is the primary browser. The Firefox and Chromium extension ZIPs are unsigned developer packages, not permanent store installations. Do not disable browser signature enforcement or Windows security controls.
 
-1. You create a USB keyfile (`identity.key`)
-2. USB Vault derives an encryption key from:
-   - Your PIN
-   - The USB keyfile
-3. Vault data is encrypted locally and stored on disk
-4. The vault can only be opened with BOTH:
-   - The USB keyfile
-   - The correct PIN
+## First use on Windows
 
-### Practical Meaning
+1. Install a verified Windows build, or use the developer instructions below.
+2. Insert a USB flash drive and create a USB identity key in the application. The drive is not formatted.
+3. Create a vault with a strong, unique master passphrase (20+ characters recommended).
+4. Add a disposable test entry. Verify lock, unlock and USB removal before relying on the vault.
+5. Keep protected backups of the encrypted vault and identity file separately. Each user should create their own vault and identity key.
 
-- Steal the computer → vault remains encrypted  
-- Steal the USB → vault remains encrypted  
-- Both required → plus PIN  
+For upgrades, close the previous version and back up the vault and identity separately before installing. Do not overwrite an existing vault blindly. Development data is normally under `%APPDATA%\usb-vault`; packaged data may be under `%APPDATA%\USB Vault`. Check both locations if needed.
 
----
+## Browser integration
 
-# 🛠 First-Time Setup
+| Browser | Status |
+| --- | --- |
+| Firefox | Primary; GitHub, Amazon and Google tested by maintainer |
+| Chrome | Chromium edition; previous versions tested, current regression pending |
+| Edge / Brave | Chromium edition; current compatibility testing pending |
+| Microsoft login | Provider association available; live login testing pending |
 
-## Step 1 — Create a USB Keyfile
+### Firefox developer setup
 
-Insert a USB drive, open USB Vault, and click:
+1. Unlock USB-Vault and select **Settings → Browser Connect → Set up Firefox connection**. Repeat after moving to a different source or installed application path.
+2. Extract the Firefox extension ZIP, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json`.
+3. Pin USB-Extension to the toolbar. Open a supported HTTPS login page and choose **Connect / fill login**.
+4. Copy a temporary pairing code from USB-Vault, find matching accounts, and approve the specific autofill request on the desktop.
 
-**Create USB Key**
+Temporary add-ons disappear when Firefox restarts. A Mozilla-signed add-on is required for ordinary permanent installation. Chromium setup currently requires developer-mode loading and host registration; see the registration script and [browser notes](BROWSER-CONNECT.md), which include historical instructions.
 
-This writes `identity.key` to the root of the USB drive.
+### Smart matching and autofill
 
-Advanced/manual option:
+| Saved website | Recognized login origin |
+| --- | --- |
+| `gmail.com`, `google.com`, `youtube.com` | `https://accounts.google.com` |
+| `amazon.com` | `https://www.amazon.com` |
+| `outlook.com`, `hotmail.com` | `https://login.live.com` |
 
-```bash
-head -c 64 /dev/urandom > /media/YOURNAME/YOURUSB/identity.key
+Known associations are explicitly scoped. Other websites may require an exact HTTPS origin. Autofill requires desktop approval, does not automatically submit forms, and separates supported username and password stages. Unsupported layouts fail closed. Pairing is revoked when the vault locks or browsers are disconnected. Not every website is supported.
+
+## Build from source (developers)
+
+Use Windows x64, a compatible Node.js/npm installation (Node 26 used in maintainer testing), and a normal user account. From the repository root in PowerShell:
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd test
+.\START-WINDOWS.cmd
 ```
 
-⚠ Do NOT lose this file.  
-It is permanently required to unlock the vault.
+Close the app before packaging:
 
----
-
-## Step 2 — Install USB Vault
-
-### 🐧 Ubuntu / Linux Mint / Debian
-
-Download the `.deb` from Releases:
-
-```bash
-sudo apt install ./usb-vault_VERSION_amd64.deb
+```powershell
+npm.cmd audit
+npm.cmd run dist:win
+npm.cmd run checksums
 ```
 
-Launch from the application menu or:
+The Windows startup helper repairs missing Electron runtime files when necessary. Alternatively, `BUILD-WINDOWS.cmd` runs the runtime preparation, tests and Windows build. Output is under `dist/`. The build uses Electron 45.8.2 and electron-builder 26.18.1. Linux source and packaging support exist but current Linux runtime and packaging are not verified; browser integration is Windows-focused.
 
-```bash
-usb-vault
-```
+## Security and limitations
 
----
+A USB identity file is copyable and is not a hardware security token. The application cannot protect against a compromised OS, browser, malicious local software or all clipboard/memory exposure. Browser-delivered credentials cannot be recalled. Locking and clipboard cleanup are best effort. Backups retain their original key and password requirements. Storing TOTP secrets alongside passwords reduces factor independence.
 
-### 📦 Portable Version (AppImage)
+Do not publish vault files, identity keys, recovery codes, TOTP seeds, pairing tokens or screenshots containing secrets. Report vulnerabilities privately to the maintainer using [SECURITY.md](SECURITY.md). See [THREAT-MODEL.md](THREAT-MODEL.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [release candidate notes](RELEASE-320-RC.md); older documents contain historical implementation and testing status.
 
-```bash
-chmod +x USB\ Vault.AppImage
-./USB\ Vault.AppImage
-```
+## Roadmap
 
-If you see:
+- Signed Firefox add-on and Windows installer; clean-computer installation testing.
+- Universal form detection and secure manual field selection.
+- Simpler authenticated pairing, live connection management and first-use setup.
+- Browser credential saving, secure updates and independent security review.
 
-> Cannot mount AppImage, please check your FUSE setup
+## License
 
-Install:
-
-```bash
-sudo apt install libfuse2
-```
-
----
-
-# 🔐 Creating Your Vault
-
-1. Insert USB containing `identity.key`
-2. Open USB Vault
-3. Enter a PIN
-4. Click **Create Vault**
-5. Unlock using PIN + USB
-
-Vault file location:
-
-```
-~/.config/usb-vault/vault.enc
-```
-
----
-
-# 🔒 Security Model
-
-USB Vault uses:
-
-- AES-256-GCM authenticated encryption
-- scrypt key derivation
-- Unique random salt per vault
-- Tamper detection via GCM authentication tag
-- Memory-only decrypted vault while unlocked
-- Auto-lock on USB removal
-- Clipboard auto-clear
-
-All encryption is performed locally.
-
-No data leaves your machine.
-
----
-
-# ⚠ Threat Model
-
-USB Vault protects against:
-
-- Stolen laptop
-- Lost USB device
-- Offline disk inspection
-- Cold storage data extraction
-
-USB Vault does NOT protect against:
-
-- Malware running on your system
-- Keyloggers capturing your PIN
-- A compromised operating system
-- Physical coercion
-
-For maximum security, use USB Vault on a trusted, clean system.
-
----
-
-# 🧰 Building From Source
-
-## Requirements
-
-- Node.js 20 LTS
-- npm
-- Electron
-
-## Development
-
-```bash
-nvm use
-npm ci
-npm start
-```
-
-## Build Installers
-
-For Debian/Ubuntu
-```bash
-sudo apt update
-sudo apt install libfuse2
-npm install
-npm run dist
-chmod +x build/linux/afterInstall.sh
-sudo dpkg -i dist/*.deb
-Then look for USB-Vault under applications
-```
-
-Artifacts:
-
-```
-dist/
-  usb-vault_x.x.x_amd64.deb
-  USB Vault-x.x.x.AppImage
-```
-
----
-
-# 🐧 Linux Packaging Notes
-
-The Linux installer automatically configures:
-
-- System launcher
-- Application icon
-- Runtime wrapper (ensures Electron launches correctly on systems with sandbox/dev-shm restrictions)
-
-No manual configuration required after install.
-
----
-
-# 📁 Project Structure
-
-```
-main.js           Electron main process
-preload.js        Secure IPC bridge
-renderer/         UI modules
-src/usb.js        USB detection + key creation
-src/vault.js      Encryption logic
-build/            Packaging scripts
-```
-
----
-
-# 💾 Backup Requirements
-
-You MUST back up:
-
-1. Your USB keyfile (`identity.key`)
-2. Your PIN
-3. Your vault file (`vault.enc`)
-
-If you lose the USB keyfile:
-the vault is permanently unrecoverable.
-
-There is no backdoor.
-
----
-
-# 📸 Screenshots
-
-| | | |
-|---|---|---|
-| <img src="https://i.postimg.cc/KzJ5VwwJ/screenshot1.png" width="100%"> | <img src="https://i.postimg.cc/Y9bxVZZs/screenshot2.png" width="100%"> | <img src="https://i.postimg.cc/DZBcDHHN/screenshot3.png" width="100%"> |
-| <img src="https://i.postimg.cc/nz015gg5/screenshot4.png" width="100%"> | <img src='https://i.postimg.cc/R0myzrpC/USB-Vault.png' border='0' alt='USB-Vault'></a> | <img src="https://i.postimg.cc/SsDG533B/screenshot6.png" width="100%"> |
-| <img src="https://i.postimg.cc/pTqB743N/screenshot7.png" width="100%"> | <img src="https://i.postimg.cc/28KCm5h9/screenshot8.png" alt="screenshot8"> | <img src="https://i.postimg.cc/xCtP7hhh/screenshot5.png" width="100%"> |
-
----
-
-# 🏁 Roadmap
-
-- Windows installer
-- macOS notarized build
-- Optional encrypted export / backup
-- Multi-vault profiles
-- Hardware token support (YubiKey / FIDO2)
-- Optional secondary USB factor
-
----
-
-# 🔐 Reproducible Builds
-
-USB Vault uses a pinned Node version via `.nvmrc`.
-
-### Clean Build
-
-```bash
-nvm install
-nvm use
-
-npm ci
-npm run lint
-npm run format
-npm run dist
-npm run checksums
-```
-
-Checksums are written to:
-
-```
-dist/SHA256SUMS.txt
-```
-
-`.nvmrc`:
-
-```
-20
-```
-
-Reproducible here means:
-- Locked dependencies (`package-lock.json`)
-- Same Node major version
-- Same build steps
-
----
-
-# 🤝 Contributing
-
-Pull requests welcome.  
-Security issues should be reported responsibly.
-
-See: [SECURITY.md](SECURITY.md)
-
----
-
-# 📜 License
-
-MIT License  
-© Thomas Davis
+[MIT](LICENSE). Developed by Thomas Davis / [iSev7n](https://github.com/iSev7n).

@@ -40,22 +40,34 @@
       <!-- LOCKED VIEW: Only Unlock/Create -->
       <section id="loginView" class="loginView">
         <section class="card loginCard">
-          <div class="card-title">
-            <h2>Unlock / Create</h2>
+          <div class="card-title"><h2 id="authTitle">Checking USB devices…</h2></div>
+          <p id="authHint" class="hint" aria-live="polite">Insert your USB drive to begin.</p>
+          <div id="usbSetup" class="hidden auth-stack">
+            <label class="lbl" for="usbChoice">Choose your USB drive</label>
+            <select id="usbChoice"></select>
+            <button id="btnCreateUSB" type="button" class="primary" disabled>Create USB Key</button>
+            <p class="hint">Only the selected drive receives identity.key. No formatting is performed. Keep a protected backup of this file.</p>
           </div>
-
-          <label class="lbl">PIN / Password</label>
-          <input id="pin" type="password" placeholder="Enter PIN/password" autocomplete="off" />
-
-          <div class="row">
-            <button id="btnCreateUSB">Create USB Key</button>
-            <button id="btnCreate" type="button">Create Vault</button>
-            <button id="btnUnlock" class="primary" type="button">Unlock Vault</button>
-
-            <!-- Keep old Lock button ID for compatibility, but hide it (Lock is top-right now) -->
-            <button id="btnLock" class="danger hidden" type="button">Lock</button>
-          </div>
-          <div class="hint">Locks when USB is removed</div>
+          <form id="passwordSetup" class="hidden auth-stack">
+            <label id="pinLabel" class="lbl" for="pin">PIN / Password</label>
+            <input id="pin" type="password" placeholder="Enter password" autocomplete="off" maxlength="1024" />
+            <label class="auth-show"><input id="showPin" type="checkbox" /> Show password</label>
+            <div id="strengthSetup" class="hidden strength-setup">
+              <div class="strength-heading"><span>Password quality guide</span><span id="strengthText" aria-live="polite"></span></div>
+              <div class="strength-track" aria-hidden="true"><div id="strengthBar"></div></div>
+              <p class="hint">12 characters minimum; a unique, random passphrase is recommended.</p>
+            </div>
+            <div id="confirmSetup" class="hidden auth-stack">
+              <label class="lbl" for="confirmPin">Confirm master password</label>
+              <input id="confirmPin" type="password" placeholder="Re-enter password" autocomplete="off" maxlength="1024" />
+              <div id="matchText" class="hint" aria-live="polite"></div>
+              <p class="auth-warning">Use a long, unique passphrase. If you lose your password or your USB identity key without a backup, your vault cannot be recovered.</p>
+            </div>
+            <button id="btnCreate" class="primary hidden" type="submit" disabled>Create Secure Vault</button>
+            <button id="btnUnlock" class="primary hidden" type="submit" disabled>Unlock Vault</button>
+          </form>
+          <button id="btnLock" class="danger hidden" type="button">Lock</button>
+          <div class="hint auth-footer">Vault locks when the USB identity is removed.</div>
 
           <p id="msg" class="msg"></p>
         </section>
@@ -87,7 +99,7 @@
               </button>
             </div>
 
-            <div class="actionsHintCard">
+            <div class="field browserQuick"><div class="field-label">USB-Extension</div><button id="pairQuick" type="button" class="primary">Copy pairing code</button><button id="disconnectQuick" type="button">Disconnect browsers</button><p class="modal-sub" id="browserState">Pairing required · Windows</p></div><div class="actionsHintCard">
               <div class="hint2">Tip</div>
               <div class="actionsHint">Lock your vault before removing the USB key.</div>
             </div>
@@ -146,7 +158,7 @@
         </div>
 
         <div class="field">
-          <div class="field-label">Username / Email</div>
+          <div class="field-label">Account name</div><input id="entryName" readonly /><div class="field-label">Website</div><input id="entryWebsite" readonly placeholder="https://example.com" /><div class="field-label">Username / Email</div>
           <div class="field-row">
             <input id="entryModalUser" readonly />
             <button id="copyEntryUser" class="ghost" type="button">Copy</button>
@@ -166,11 +178,11 @@
           <div class="field-label">Notes</div>
           <div class="field-row">
             <textarea id="entryModalNotes" readonly></textarea>
-            <button id="copyEntryNotes" class="ghost" type="button">Copy</button>
+            <button id="toggleEntryNotes" class="ghost" type="button">Show</button><button id="copyEntryNotes" class="ghost" type="button">Copy</button>
           </div>
         </div>
 
-        <p id="entryMsg" class="msg"></p>
+        <div class="field"><div class="field-label">Offline authenticator (SHA-1, 6 digits, 30 seconds)</div><input id="totpSeed" data-security-secret type="password" autocomplete="off" placeholder="Base32 setup key" /><button id="saveTotp" type="button">Save authenticator key</button><button id="copyTotp" type="button">Copy current code</button><button id="removeTotp" type="button">Remove authenticator key</button></div><p id="entryMsg" class="msg"></p>
 
         <div class="row">
           <button id="editEntry" class="primary" type="button">Edit</button>
@@ -204,13 +216,13 @@
           </div>
 
           <div>
-            <input id="site" placeholder="Site (example: gmail.com)" />
+            <input id="site" placeholder="Account name (example: Personal GitHub)" /><input id="website" placeholder="Website (example: gmail.com)" />
           </div>
         </div>
 
         <div class="grid2">
           <input id="username" placeholder="Username / Email (optional)" />
-          <input id="password" placeholder="Password (required)" />
+          <input id="password" type="password" autocomplete="off" placeholder="Password (required)" />
         </div>
         <textarea id="notes" placeholder="Notes (optional)"></textarea>
 
@@ -265,7 +277,7 @@
       <div class="modal-head">
         <div>
           <div class="modal-title">Generate Password</div>
-          <div class="modal-sub">Copy will auto-clear in 20 seconds.</div>
+          <div class="modal-sub">Copy will auto-clear in 15 seconds (best effort).</div>
         </div>
         <button id="genClose" class="ghost" type="button">Close</button>
       </div>
@@ -305,13 +317,13 @@
       <div class="modal-head">
         <div>
           <div class="modal-title">Settings</div>
-          <div class="modal-sub">Customize your UI theme.</div>
+          <div class="modal-sub">Manage your appearance, security and connections.</div>
         </div>
         <button id="settingsClose" class="ghost" type="button">Close</button>
       </div>
 
-      <div class="modal-body">
-        <div class="field">
+      <div class="settingsLayout"><nav aria-label="Settings categories" class="settingsNav"><button type="button" data-settings-tab="0" aria-pressed="true">Appearance</button><button type="button" data-settings-tab="1" aria-pressed="false">Backup & recovery</button><button type="button" data-settings-tab="2" aria-pressed="false">Security</button><button type="button" data-settings-tab="3" aria-pressed="false">USB identity</button><button type="button" data-settings-tab="5" aria-pressed="false">Password health</button><button type="button" data-settings-tab="4" aria-pressed="false">Browser Connect</button></nav><div class="modal-body settingsContent">
+        <div class="field settingsSection" data-settings-section="0">
           <div class="field-label">Color theme</div>
           <div class="modal-sub" style="margin-bottom: 10px">
             Choose a theme. This will apply immediately.
@@ -329,18 +341,32 @@
           </div>
         </div>
 
-        <div class="actionsHintCard" style="margin-top: 14px">
+        <div class="field settingsSection" data-settings-section="1"><div class="field-label">Encrypted backup and recovery</div>
+          <button id="backupVault" type="button">Create encrypted backup</button>
+          <input id="restorePin" data-security-secret type="password" autocomplete="off" placeholder="Backup master password" />
+          <button id="restoreVault" type="button">Restore encrypted backup</button>
+          <p class="modal-sub">Restore replaces the current vault and saves a pre-restore encrypted backup. The backup requires its original identity key and password.</p>
+        </div>
+        <div class="field settingsSection" data-settings-section="2"><div class="field-label">Change master password</div>
+          <input id="currentMaster" data-security-secret type="password" autocomplete="off" placeholder="Current master password" />
+          <input id="newMaster" data-security-secret type="password" autocomplete="new-password" placeholder="New master password" />
+          <input id="confirmMaster" data-security-secret type="password" autocomplete="new-password" placeholder="Confirm new password" />
+          <button id="rotateMaster" type="button">Change master password</button>
+        </div>
+        <div class="field settingsSection" data-settings-section="3"><div class="field-label">Rotate USB identity</div><input id="identityPin" data-security-secret type="password" autocomplete="off" placeholder="Current master password" /><button id="rotateIdentity" type="button">Rotate to another USB drive</button><p class="modal-sub">Keep both drives connected until completed. Keep the old key and encrypted recovery copy; remove the old USB before unlocking.</p></div>
+        <div class="field settingsSection" data-settings-section="5"><div class="field-label">Offline password health</div><button id="checkHealth" type="button">Check password health</button><p id="healthResult" role="status">Checks short and reused passwords locally. No breach lookup.</p></div><div class="field settingsSection" data-settings-section="4"><div class="field-label">USB-Extension (Windows)</div><button id="setupFirefox" type="button">Set up Firefox connection</button><p class="modal-sub">Install the Firefox add-on separately, then pair using the code below.</p><button id="pairBrowser" type="button">Copy temporary pairing code</button><button id="disconnectBrowser" type="button">Disconnect browsers</button><p class="modal-sub">Pairing ends when the vault locks. Autofill requires explicit approval and an exact HTTPS site origin.</p></div>
+        <div class="actionsHintCard" data-settings-section="0" style="margin-top: 14px">
           <div class="hint2">Note</div>
           <div class="actionsHint">Themes are saved on this device.</div>
         </div>
-      </div>
+      </div></div>
     </div>
 
     <!-- About Modal -->
     <div id="aboutModal" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-head">
         <div>
-          <div class="modal-title">About USB Vault</div>
+          <div class="modal-title">About USB Vault · <span id="appVersion">Version unavailable</span></div>
           <div class="modal-sub">Local-first password vault backed by a USB identity key.</div>
         </div>
         <button id="aboutClose" class="ghost" type="button">Close</button>

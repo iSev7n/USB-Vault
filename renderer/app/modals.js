@@ -7,7 +7,11 @@ export function openModal(dom, state, modalEl) {
   modalEl?.classList.remove("hidden");
 }
 
+function wipe(dom){for(const el of [dom.entryModalPass,dom.entryModalNotes,dom.passEl,dom.notesEl,dom.reauthPin,dom.genOut])if(el)el.value="";if(dom.allOut)dom.allOut.textContent="";for(const el of document.querySelectorAll("[data-security-secret]"))el.value="";}
 export function closeModal(dom, modalEl) {
+  if(modalEl===dom.entryModal){dom.entryModalPass.value="";dom.entryModalNotes.value="";document.getElementById("totpSeed").value="";}
+  if(modalEl===dom.addModal){dom.passEl.value="";dom.notesEl.value="";}
+  if(modalEl===dom.settingsModal)for(const el of document.querySelectorAll("[data-security-secret]"))el.value="";
   modalEl?.classList.add("hidden");
 
   const anyOpen = [
@@ -25,6 +29,7 @@ export function closeModal(dom, modalEl) {
 }
 
 export function closeAllModals(dom) {
+  wipe(dom);
   [
     dom.entryModal,
     dom.addModal,

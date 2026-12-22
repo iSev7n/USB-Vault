@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('approvalDecision',{deny:()=>ipcRenderer.send('approval:decision',0),approve:()=>ipcRenderer.send('approval:decision',1)});

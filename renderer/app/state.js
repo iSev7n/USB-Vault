@@ -4,7 +4,6 @@ export function createState() {
     unlockedVault: null,
     isUnlocked: false,
     lastUsbPresent: false,
-    clipboardTimer: null,
 
     // Idle
     idleTimer: null,

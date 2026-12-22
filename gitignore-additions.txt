@@ -1,0 +1,15 @@
+# Local secrets and generated artifacts (append to existing .gitignore)
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+identity.key
+vault.enc
+vault.enc.*
+*.enc
+*.pfx
+*.p12
+*.pem
+*.key

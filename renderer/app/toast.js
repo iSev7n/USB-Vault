@@ -3,6 +3,10 @@ export function showToast(dom, title, message, type = "info") {
   const { toast, toastTitle, toastMsg } = dom;
   if (!toast || !toastTitle || !toastMsg) return;
 
+  const auth = !dom.authView.classList.contains("hidden") && dom.backdrop.classList.contains("hidden");
+  const host = auth ? dom.authView.querySelector('.loginCard') : document.body;
+  if (toast.parentElement !== host) host.appendChild(toast);
+  toast.classList.toggle('auth-toast',auth);
   toast.classList.remove("good", "bad", "info", "warn", "hidden");
   toast.classList.add(type);
 

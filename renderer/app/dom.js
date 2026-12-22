@@ -23,6 +23,9 @@ export function cacheDom() {
 
     // Unlock/Create
     pinInput: $("pin"),
+    authTitle: $("authTitle"), authHint: $("authHint"), usbSetup: $("usbSetup"), usbChoice: $("usbChoice"),
+    passwordSetup: $("passwordSetup"), confirmSetup: $("confirmSetup"), confirmPin: $("confirmPin"),
+    strengthSetup: $("strengthSetup"), showPin: $("showPin"), pinLabel: $("pinLabel"), strengthText: $("strengthText"), strengthBar: $("strengthBar"), matchText: $("matchText"),
     btnCreateUSB: $("btnCreateUSB"),
     btnCreate: $("btnCreate"),
     btnUnlock: $("btnUnlock"),

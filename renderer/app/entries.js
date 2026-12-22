@@ -24,7 +24,7 @@ export function renderEntries(dom, state) {
   const cat = dom.categoryFilter?.value || "all";
 
   const filtered = state.unlockedVault.entries.filter((e) => {
-    const blob = normalize(e.site) + " " + normalize(e.username) + " " + normalize(e.notes);
+    const blob = normalize(e.site) + " " + normalize(e.website) + " " + normalize(e.username);
     const catOk = cat === "all" || (e.category || "Other") === cat;
     return catOk && blob.includes(q);
   });
@@ -45,10 +45,7 @@ export function renderEntries(dom, state) {
           <div class="meta">${escapeHtml(e.username || "")}</div>
           <div class="meta">${escapeHtml(e.category || "Other")}</div>
         </div>
-        <button class="ghost" data-show="${e.id}">Show Info</button>
-      </div>
-      <div class="meta" style="margin-top:8px;">
-        ${escapeHtml((e.notes || "").slice(0, 80))}${e.notes && e.notes.length > 80 ? "…" : ""}
+        <button class="ghost" data-show="${escapeHtml(e.id)}">Show Info</button>
       </div>
     `;
 

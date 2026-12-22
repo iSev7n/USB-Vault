@@ -2,7 +2,7 @@
 import { openModal, closeModal } from "./modals.js";
 import { resetIdleTimer } from "./idle.js";
 import { showToast, toastFromError } from "./toast.js";
-import { saveCurrentVault } from "./vault.js";
+
 import { renderEntries } from "./entries.js";
 
 export function bindAddModal(dom, state) {
@@ -20,7 +20,7 @@ export function bindAddModal(dom, state) {
 
   dom.clearFormBtn.addEventListener("click", () => {
     dom.categoryEl.value = "Websites";
-    dom.siteEl.value = "";
+    dom.siteEl.value = "";document.getElementById("website").value="";
     dom.userEl.value = "";
     dom.passEl.value = "";
     dom.notesEl.value = "";
@@ -36,6 +36,7 @@ export function bindAddModal(dom, state) {
       id: crypto.randomUUID(),
       category: dom.categoryEl.value || "Other",
       site: dom.siteEl.value.trim(),
+      website: document.getElementById("website").value.trim(),
       username: dom.userEl.value.trim(),
       password: dom.passEl.value,
       notes: dom.notesEl.value.trim(),
@@ -51,10 +52,10 @@ export function bindAddModal(dom, state) {
       return;
     }
 
-    state.unlockedVault.entries.push(entry);
+
 
     try {
-      await saveCurrentVault(state);
+      const epoch=state.lockEpoch||0;const data=await window.vaultAPI.changeEntry("add",entry.id,entry);if(!state.isUnlocked||epoch!==(state.lockEpoch||0))return;state.unlockedVault=data;dom.clearFormBtn.click();
       renderEntries(dom, state);
       closeModal(dom, dom.addModal);
       showToast(dom, "Saved", "Entry encrypted and stored.", "good");

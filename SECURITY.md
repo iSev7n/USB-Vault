@@ -1,104 +1,26 @@
-# Security Policy
+# Security policy
 
-Thank you for helping keep USB Vault secure.
+USB Vault is local-first. Version 2.1.0 is a development port, not an independently audited or supported production release. Original reporting contact: tomatarmy@outlook.com (USB Vault Security Report). Report vulnerabilities privately with reproduction steps and impact; the maintainer determines disclosure and support timelines.
 
-USB Vault is a local-first encrypted password manager. Security is the foundation of this project. If you discover a vulnerability, please report it responsibly.
+## Implemented design
 
----
+AES-256-GCM with 96-bit random nonces and 128-bit tags; scrypt N=131072, r=8, p=1, 16-byte random vault salt, 32-byte derived key. The original v1 envelope and PIN + NUL + raw identity file input are retained for compatibility. New identity files contain 32 random bytes encoded as hex. Exclusive key creation and encrypted temporary-file replacement reduce accidental overwrites. The main process validates IPC origin, restricts navigation, denies permissions and blocks HTTP(S)/WebSocket requests in the Electron session. Renderer sandboxing and context isolation remain enabled. Main-process lock wipes the derived key buffer, clears owned clipboard content and requests renderer state cleanup. USB fingerprint checks are periodic and precede saves. The clipboard timer is 15 seconds; inactivity lock is 10 minutes. Memory cleanup is best effort, not guaranteed erasure.
 
-## 🔐 Supported Versions
+## Limitations
 
-The following versions are currently supported with security updates:
+A normal USB keyfile can be copied; it is not a hardware token. If an attacker obtains both keyfile and vault, password guesses can be tested offline. Use a long random passphrase; numeric PINs are not recommended. No protection against malware, keyloggers, compromised OS, remote-control software, administrator access, or physical coercion. OS clipboard history, cloud sync, swap, hibernation and crash dumps may retain secrets. Automatic lock is not instantaneous and depends on platform events and polling. Linux desktop lock notification is not guaranteed. No rollback protection for previously valid encrypted files, guaranteed secure deletion, automated backups, or verified code signing. Keep backups separately and use disk encryption. See THREAT-MODEL.md.
 
-| Version | Supported |
-|----------|------------|
-| 1.2.x    | ✅ Yes     |
-| < 1.1.0  | ❌ No      |
+New vault creation requires matching passwords of 12–1024 characters in both renderer and main/core validation. This is a typo-prevention measure, not an entropy guarantee. Existing vaults retain the legacy 10-character minimum. USB selection is checked against freshly enumerated mount paths; multiple identity keys fail closed. Drive letters can be reused by Windows, so verify the physical drive before creation.
 
-Only the latest minor release is guaranteed to receive fixes.
+Native copy/cut shortcuts, copy/cut events, drag initiation and context menus are suppressed in the renderer, with an additional Electron shortcut guard. Dedicated copy buttons remain permitted and timed; paste remains allowed. These are UI-level safeguards, not protection against a compromised OS, assistive software, screenshots or remote control. On Windows, sensitive copies use native clipboard history and cloud-sync exclusion markers; no global clipboard history deletion is performed. Windows runtime verification is pending. Disable history/sync as defense in depth, and disable third-party clipboard sync. New master passwords are also checked for simple predictable patterns by the same offline heuristic in the UI and core; it is not a comprehensive strength estimator. Existing vault unlock policy is unchanged.
 
----
+## 2.0.3 Windows clipboard implementation
+Windows sensitive copies use `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` (DWORD 0), and `CanUploadToCloudClipboard` (DWORD 0) before CF_UNICODETEXT is written, under the same Win32 clipboard lock. A random per-copy marker is compared under that lock before clearing. A different external copy, including identical text without the marker, is preserved. Applications that copy all clipboard formats may preserve the marker and are outside this guarantee. The adapter uses a fixed PowerShell command and sends credential data only through redirected stdin, never as an argument, environment variable, log or temporary credential file. This is not secure memory erasure. No Windows unprotected fallback is permitted. Cleanup failures are reported and retried while the app is running; ordinary shutdown attempts cleanup but forced termination, busy clipboard, sleep, or slow native operations may delay or prevent it. Native operations are synchronous and may temporarily delay other main-process events. Windows PowerShell restrictions may prevent use. The Linux clipboard remains unchanged in its protection level. Existing clipboard history is not erased; previously copied secrets may remain. Native behavior has not yet been verified on Windows.
 
-## 📣 Reporting a Vulnerability
+## 2.1.0 limitations
 
-If you discover a security issue, **do not open a public GitHub issue.**
+The renderer receives allowlisted list metadata, not bulk plaintext credentials. Individual reveal/edit operations still expose a password to the renderer; compromised renderer code can request individual entries while unlocked. JavaScript strings cannot be reliably erased. Notes are loaded individually. Backup files are encrypted but remain decryptable using the original identity key and password, even after password rotation. Restore requires a valid unlocked session and authenticates the selected backup; manual recovery is needed if the current vault cannot unlock. Windows device notifications are best effort, with USB polling retained. Initial vault creation still uses synchronous derivation. USB-key rotation is not implemented. No independent audit or Windows runtime validation has been performed.
 
-Instead:
+2.1.1 identity rotation keeps the prior identity and encrypted recovery copy; rotation does not revoke old backups. Two-device crash consistency cannot be guaranteed. Legacy weak passwords must be upgraded first. Windows acceptance testing pending.
 
-- Email: **tomatarmy@outlook.com**
-- Subject line: `USB Vault Security Report`
-
-Please include:
-
-- A clear description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested mitigation (if known)
-
-You will receive a response within 72 hours.
-
----
-
-## 🛡 Disclosure Policy
-
-- Vulnerabilities will be acknowledged within 72 hours.
-- Fixes will be developed privately.
-- A patched release will be published as soon as possible.
-- Public disclosure will occur only after a fix is available.
-
-Responsible disclosure helps protect users.
-
----
-
-## 🔎 Security Scope
-
-USB Vault is designed to protect against:
-
-- Lost or stolen computers
-- Lost or stolen USB drives
-- Offline disk inspection
-- Unauthorized vault access without PIN + USB key
-
-USB Vault does **not** protect against:
-
-- Malware running on your system
-- Keyloggers capturing your PIN
-- A compromised operating system
-- Physical coercion
-
-For maximum protection, use USB Vault on a trusted system.
-
----
-
-## 🔐 Cryptography Overview
-
-USB Vault uses:
-
-- AES-256-GCM for encryption
-- scrypt for key derivation
-- Random salt per vault
-- Authenticated encryption (tamper detection)
-- USB-based identity key
-- Memory-only decrypted vault while unlocked
-
-No cloud services. No telemetry. No remote storage.
-
-All encryption happens locally.
-
----
-
-## 🧪 Security Best Practices for Users
-
-- Back up your `identity.key`
-- Use a strong PIN
-- Keep your system updated
-- Avoid running unknown software
-- Lock your system when unattended
-
-If the USB keyfile is lost, the vault is permanently unrecoverable.
-
----
-
-## 🧾 License
-
-MIT License — Thomas Davis
+2.2.0 Browser Connect is opt-in and uses a randomized named pipe plus an ephemeral 256-bit pairing token, exact HTTPS origin matching and desktop approval for each credential transfer. Pairing ends on lock. Credentials are sent only for a selected account; the extension does not persist passwords or automatically submit. Windows pipe ACL hardening, native host compilation and actual browser acceptance testing are pending. Local malware, compromised browsers and pages remain outside the protection boundary. Browser-delivered credentials cannot be revoked after delivery. Do not use this preview for production secrets before validation.

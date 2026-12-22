@@ -27,4 +27,5 @@ export function applyTheme(theme) {
   const safe = THEMES.includes(t) ? t : "dark";
   document.documentElement.setAttribute("data-theme", safe);
   localStorage.setItem(THEME_KEY, safe);
+  window.vaultAPI?.setTheme(safe).catch(()=>{});
 }

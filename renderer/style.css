@@ -858,3 +858,55 @@ h2 {
     grid-template-columns: 1fr;
   }
 }
+
+/* Guided authentication */
+.auth-stack {display:flex;flex-direction:column;gap:10px;margin:12px 0;}
+.auth-show {display:flex;align-items:center;gap:8px;font-size:13px;}
+.auth-show input {width:auto;flex:none;}
+.strength-track {height:5px;background:#6b728044;border-radius:6px;overflow:hidden;}
+#strengthBar {height:100%;width:0;background:#eab308;}
+#strengthBar[data-level="0"] {background:#ef4444;}
+#strengthBar[data-level="2"],#strengthBar[data-level="3"] {background:#22c55e;}
+.auth-warning {font-size:12px;line-height:1.5;padding:10px;border:1px solid #c48a3766;border-radius:8px;margin:0;}
+.loginView {overflow-y:auto;align-items:safe center;}
+
+/* 2.0.2: normal-flow authentication layout (legacy .hint top offset caused overlap). */
+.loginCard { width:min(520px,100%); flex-shrink:0; padding:20px; }
+.loginView { padding:12px 8px; }
+.loginCard .hint { position:static; top:auto; margin:0; line-height:1.45; }
+.loginCard .lbl { margin:0; font-size:13px; font-weight:600; }
+.loginCard .card-title { margin-bottom:8px; }
+.loginCard .auth-stack { gap:8px; margin:12px 0 0; }
+.loginCard #confirmSetup { margin:4px 0 0; }
+.loginCard input:not([type=checkbox]), .loginCard select { padding:10px 12px; }
+.loginCard .auth-show { margin:0 0 4px; }
+.loginCard .auth-footer { margin-top:12px; }
+.loginCard #msg:empty { display:none; }
+.strength-setup { display:flex; flex-direction:column; gap:6px; }
+.strength-heading { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--muted); }
+#strengthText { font-weight:600; }
+.strength-track { flex:none; height:6px; }
+#strengthBar[data-level="1"] { background:#ef4444; }
+#strengthBar[data-level="2"] { background:#eab308; }
+#strengthBar[data-level="3"],#strengthBar[data-level="4"] { background:#22c55e; }
+#matchText[data-match="yes"] { color:var(--good); }
+#matchText[data-match="no"] { color:var(--warn); }
+.loginCard .auth-warning { margin:2px 0 0; }
+.loginCard button:disabled { opacity:.55; cursor:not-allowed; }
+.toast.auth-toast { position:relative; right:auto; bottom:auto; width:100%; margin-top:12px; transform:none; box-shadow:none; }
+
+/* Unified settings */
+#settingsModal{width:min(860px,94vw);max-width:860px;}
+.settingsLayout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;padding:18px;min-height:340px;max-height:65vh;overflow:auto;}
+.settingsNav{display:flex;flex-direction:column;gap:9px;align-self:start;}
+.settingsNav button{text-align:left;padding:13px;}
+.settingsNav button[aria-pressed=true]{border-color:var(--accent);background:var(--glow1);}
+.settingsContent{padding:0!important;min-width:0;}
+.settingsSection[hidden]{display:none!important;}
+.settingsSection{display:grid;gap:14px;padding:20px!important;}
+.settingsSection .field-label{font-size:18px;font-weight:700;}
+.browserQuick{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;}
+
+#settingsModal .settingsLayout{height:min(480px,65vh);min-height:0;}
+.settingsSection .field-label{color:var(--text);}
+#entryModal .modal-body{overflow:auto;}

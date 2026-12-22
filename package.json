@@ -1,6 +1,6 @@
 {
   "name": "usb-vault",
-  "version": "1.2.0",
+  "version": "3.2.0",
   "description": "Local-first password vault backed by a USB identity key.",
   "main": "main.js",
   "private": true,
@@ -16,11 +16,16 @@
     "dist": "electron-builder",
     "lint": "eslint \"renderer/**/*.js\"",
     "format": "prettier --write \"renderer/**/*.{js,css,html,json,md}\"",
-    "checksums": "cd dist && find . -maxdepth 1 -type f -print0 | xargs -0 sha256sum > SHA256SUMS.txt"
+    "checksums": "node build/checksums.js",
+    "test": "node --test tests/*.test.js",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:linux": "electron-builder --linux deb AppImage --x64",
+    "audit:release": "npm audit --audit-level=moderate",
+    "predist:win": "npm run audit:release"
   },
   "devDependencies": {
-    "electron": "^40.6.1",
-    "electron-builder": "^26.8.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
     "eslint": "^9.39.3",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
@@ -29,12 +34,15 @@
   "build": {
     "appId": "com.thomas.usbvault",
     "productName": "USB Vault",
-    "afterPack": "build/afterPack.js",
     "files": [
-      "**/*",
-      "!**/*.md",
-      "!**/.git/**",
-      "!dist/**"
+      "main.js",
+      "preload.js",
+      "core/**/*",
+      "platforms/**/*",
+      "security/**/*",
+      "renderer/**/*",
+      "package.json",
+      "browser/**/*"
     ],
     "directories": {
       "buildResources": "build",
@@ -42,9 +50,10 @@
     },
     "win": {
       "target": [
-        "nsis"
+        "nsis",
+        "portable"
       ],
-      "icon": "build/icons"
+      "icon": "build/icons/usb-vault.ico"
     },
     "linux": {
       "target": [
@@ -53,14 +62,35 @@
       ],
       "category": "Utility"
     },
-    "deb": {
-      "afterInstall": "build/linux/afterInstall.sh"
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
     },
-    "mac": {
-      "target": [
-        "dmg"
-      ],
-      "icon": "build/icons"
-    }
+    "asarUnpack": [
+      "platforms/windows/ClipboardNative.cs"
+    ],
+    "extraResources": [
+      {
+        "from": "native/windows/Host.cs",
+        "to": "browser-host/Host.cs"
+      },
+      {
+        "from": "INSTALL-BROWSER-HOST.ps1",
+        "to": "browser-host/INSTALL-BROWSER-HOST.ps1"
+      }
+    ]
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "7.8.6",
+      "tar": "8.1.12"
+    },
+    "node-gyp": {
+      "tar": "8.1.12"
+    },
+    "minimatch@9.0.9": "11.0.21",
+    "minimatch@10.2.6": "11.0.21",
+    "plist@3.1.0": "5.0.1"
   }
 }
